@@ -24,19 +24,43 @@ class BluetoothAdapter {
   async requestPermissions() {
     if (Platform.OS === 'android') {
       try {
-        const granted = await PermissionsAndroid.requestMultiple([
-          PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-          PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-        ]);
+        const androidVersion = Platform.Version;
+        const isAndroid12Plus = androidVersion >= 31; // Android 12 is API 31
 
-        return (
-          granted['android.permission.BLUETOOTH_SCAN'] === PermissionsAndroid.RESULTS.GRANTED &&
-          granted['android.permission.BLUETOOTH_CONNECT'] === PermissionsAndroid.RESULTS.GRANTED &&
-          granted['android.permission.ACCESS_FINE_LOCATION'] === PermissionsAndroid.RESULTS.GRANTED
-        );
+        console.log(`[BluetoothAdapter] Android version: ${androidVersion}, isAndroid12+: ${isAndroid12Plus}`);
+
+        if (isAndroid12Plus && PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN) {
+          // Android 12+ permissions - check if constants exist
+          const permissionsToRequest = [];
+
+          if (PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN) {
+            permissionsToRequest.push(PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN);
+          }
+          if (PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT) {
+            permissionsToRequest.push(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT);
+          }
+          permissionsToRequest.push(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
+
+          const granted = await PermissionsAndroid.requestMultiple(permissionsToRequest);
+
+          const allGranted = Object.values(granted).every(
+            result => result === PermissionsAndroid.RESULTS.GRANTED
+          );
+
+          console.log(`[BluetoothAdapter] Android 12+ permissions granted: ${allGranted}`);
+          return allGranted;
+        } else {
+          // Android < 12 permissions - just need location
+          const granted = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
+          );
+
+          const allGranted = granted === PermissionsAndroid.RESULTS.GRANTED;
+          console.log(`[BluetoothAdapter] Android < 12 location permission granted: ${allGranted}`);
+          return allGranted;
+        }
       } catch (err) {
-        console.warn('Error requesting permissions:', err);
+        console.warn('[BluetoothAdapter] Error requesting permissions:', err);
         return false;
       }
     }
@@ -51,19 +75,39 @@ class BluetoothAdapter {
   async hasPermissions() {
     if (Platform.OS === 'android') {
       try {
-        const hasBluetoothScan = await PermissionsAndroid.check(
-          PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN
-        );
-        const hasBluetoothConnect = await PermissionsAndroid.check(
-          PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT
-        );
-        const hasLocation = await PermissionsAndroid.check(
-          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
-        );
+        const androidVersion = Platform.Version;
+        const isAndroid12Plus = androidVersion >= 31;
 
-        return hasBluetoothScan && hasBluetoothConnect && hasLocation;
+        console.log(`[BluetoothAdapter] Checking permissions for Android ${androidVersion}`);
+
+        if (isAndroid12Plus && PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN) {
+          // Android 12+ permissions - check if constants exist
+          const checks = [];
+
+          if (PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN) {
+            checks.push(PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN));
+          }
+          if (PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT) {
+            checks.push(PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT));
+          }
+          checks.push(PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION));
+
+          const results = await Promise.all(checks);
+          const allGranted = results.every(result => result === true);
+
+          console.log(`[BluetoothAdapter] Android 12+ permissions: ${allGranted}`);
+          return allGranted;
+        } else {
+          // Android < 12 permissions - just need location
+          const hasLocation = await PermissionsAndroid.check(
+            PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
+          );
+
+          console.log(`[BluetoothAdapter] Android < 12 location permission: ${hasLocation}`);
+          return hasLocation;
+        }
       } catch (err) {
-        console.warn('Error checking permissions:', err);
+        console.warn('[BluetoothAdapter] Error checking permissions:', err);
         return false;
       }
     }
@@ -76,7 +120,15 @@ class BluetoothAdapter {
    * @returns {Promise<void>}
    */
   startScanningForDevices() {
-    return RNACSBluetooth.startScanningForDevices();
+    console.log('[BluetoothAdapter] Calling native startScanningForDevices()');
+    return RNACSBluetooth.startScanningForDevices()
+      .then(() => {
+        console.log('[BluetoothAdapter] Native scan started successfully');
+      })
+      .catch((error) => {
+        console.error('[BluetoothAdapter] Native scan failed:', error);
+        throw error;
+      });
   }
 
   /**
