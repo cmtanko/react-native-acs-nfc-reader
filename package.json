@@ -1,11 +1,15 @@
 {
   "name": "react-native-acs-reader",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Unified React Native module for ACS card readers supporting both Bluetooth and USB connections",
   "main": "src/index.js",
   "types": "src/index.d.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "npm:login": "npm login",
+    "release": "npm publish",
+    "release:otp": "npm publish --otp=$NPM_OTP",
+    "pack": "npm pack"
   },
   "keywords": [
     "react-native",
