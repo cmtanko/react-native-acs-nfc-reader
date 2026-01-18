@@ -97,7 +97,8 @@ public class AcsUsbModule extends ReactContextBaseJavaModule {
             // Register broadcast receiver
             registerReceiver();
         } catch (Exception e) {
-            sendEvent("onLog", "Error initializing USB: " + e.getMessage());
+            // Don't send event during initialization - React Native may not be ready yet
+            // Error will be logged when module is used
         }
     }
 
@@ -565,9 +566,15 @@ public class AcsUsbModule extends ReactContextBaseJavaModule {
     }
 
     private void sendEvent(String eventName, Object params) {
-        reactContext
-            .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
-            .emit(eventName, params);
+        try {
+            if (reactContext.hasActiveCatalystInstance()) {
+                reactContext
+                    .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
+                    .emit(eventName, params);
+            }
+        } catch (Exception e) {
+            // React Native not ready yet, ignore
+        }
     }
 
     @Override
